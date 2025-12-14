@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { useAuthStore } from './stores/authStore';
 import { useHomeStore } from './stores/homeStore';
 import { useTaskStore } from './stores/taskStore';
+import { useCategoryStore } from './stores/categoryStore';
 import Layout from './components/Layout';
 import Dashboard from './pages/Dashboard';
 import TasksPage from './pages/TasksPage';
@@ -74,13 +75,21 @@ function App() {
   // Subscribe to Firestore data when home is available
   useEffect(() => {
     if (currentHome?.id) {
+      // Initialize default data if needed
+      useTaskStore.getState().initializeTasks(currentHome.id);
+      useCategoryStore.getState().initializeCategories(currentHome.id);
+
+      // Subscribe to real-time updates
       loadHomeData(currentHome.id);
       loadTaskLogs(currentHome.id);
+      useTaskStore.getState().loadTasks(currentHome.id);
+      useCategoryStore.getState().loadCategories(currentHome.id);
     }
 
     return () => {
       useHomeStore.getState().cleanup();
       useTaskStore.getState().cleanup();
+      useCategoryStore.getState().cleanup();
     };
   }, [currentHome?.id, loadHomeData, loadTaskLogs]);
 

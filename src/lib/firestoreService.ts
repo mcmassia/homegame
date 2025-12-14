@@ -134,15 +134,21 @@ export function subscribeToTaskLogs(
     });
 }
 
-// ==================== CUSTOM TASKS ====================
+// ==================== TASKS ====================
 
-export async function addCustomTask(homeId: string, task: Omit<Task, 'id'>): Promise<string> {
-    const tasksRef = collection(db, 'homes', homeId, 'tasks');
-    const docRef = await addDoc(tasksRef, task);
-    return docRef.id;
+export async function saveTask(homeId: string, task: Task): Promise<void> {
+    const taskRef = doc(db, 'homes', homeId, 'tasks', task.id);
+    await setDoc(taskRef, task);
 }
 
-export async function getCustomTasks(homeId: string): Promise<Task[]> {
+export async function saveTasks(homeId: string, tasks: Task[]): Promise<void> {
+    // Batch save all tasks
+    for (const task of tasks) {
+        await saveTask(homeId, task);
+    }
+}
+
+export async function getTasks(homeId: string): Promise<Task[]> {
     const tasksRef = collection(db, 'homes', homeId, 'tasks');
     const snapshot = await getDocs(tasksRef);
     return snapshot.docs.map((doc) => ({
@@ -151,14 +157,70 @@ export async function getCustomTasks(homeId: string): Promise<Task[]> {
     })) as Task[];
 }
 
-export async function updateCustomTask(homeId: string, taskId: string, updates: Partial<Task>): Promise<void> {
+export async function updateTask(homeId: string, taskId: string, updates: Partial<Task>): Promise<void> {
     const taskRef = doc(db, 'homes', homeId, 'tasks', taskId);
     await updateDoc(taskRef, updates);
 }
 
-export async function deleteCustomTask(homeId: string, taskId: string): Promise<void> {
+export async function deleteTask(homeId: string, taskId: string): Promise<void> {
     const taskRef = doc(db, 'homes', homeId, 'tasks', taskId);
     await deleteDoc(taskRef);
+}
+
+export function subscribeToTasks(homeId: string, callback: (tasks: Task[]) => void): Unsubscribe {
+    const tasksRef = collection(db, 'homes', homeId, 'tasks');
+    return onSnapshot(tasksRef, (snapshot) => {
+        const tasks = snapshot.docs.map((doc) => ({
+            id: doc.id,
+            ...doc.data(),
+        })) as Task[];
+        callback(tasks);
+    });
+}
+
+// ==================== CATEGORIES ====================
+
+import type { Category } from '../types';
+
+export async function saveCategory(homeId: string, category: Category): Promise<void> {
+    const categoryRef = doc(db, 'homes', homeId, 'categories', category.id);
+    await setDoc(categoryRef, category);
+}
+
+export async function saveCategories(homeId: string, categories: Category[]): Promise<void> {
+    for (const category of categories) {
+        await saveCategory(homeId, category);
+    }
+}
+
+export async function getCategories(homeId: string): Promise<Category[]> {
+    const categoriesRef = collection(db, 'homes', homeId, 'categories');
+    const snapshot = await getDocs(categoriesRef);
+    return snapshot.docs.map((doc) => ({
+        id: doc.id,
+        ...doc.data(),
+    })) as Category[];
+}
+
+export async function updateCategory(homeId: string, categoryId: string, updates: Partial<Category>): Promise<void> {
+    const categoryRef = doc(db, 'homes', homeId, 'categories', categoryId);
+    await updateDoc(categoryRef, updates);
+}
+
+export async function deleteCategory(homeId: string, categoryId: string): Promise<void> {
+    const categoryRef = doc(db, 'homes', homeId, 'categories', categoryId);
+    await deleteDoc(categoryRef);
+}
+
+export function subscribeToCategories(homeId: string, callback: (categories: Category[]) => void): Unsubscribe {
+    const categoriesRef = collection(db, 'homes', homeId, 'categories');
+    return onSnapshot(categoriesRef, (snapshot) => {
+        const categories = snapshot.docs.map((doc) => ({
+            id: doc.id,
+            ...doc.data(),
+        })) as Category[];
+        callback(categories);
+    });
 }
 
 // ==================== USERS ====================

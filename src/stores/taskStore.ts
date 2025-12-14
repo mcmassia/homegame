@@ -25,6 +25,8 @@ interface TaskState {
     pointsAnimations: PointsAnimation[];
     loading: boolean;
     unsubscribeLogs: Unsubscribe | null;
+    unsubscribeTasks: Unsubscribe | null;
+    tasksInitialized: boolean;
 
     // Actions
     completeTask: (taskId: string, member: { odId: string; name: string; emoji: string; color: string }, position?: { x: number; y: number }) => void;
@@ -37,6 +39,8 @@ interface TaskState {
     refreshLeaderboard: () => void;
     getLeaderboard: (period: 'day' | 'week' | 'month' | 'year') => LeaderboardEntry[];
     loadTaskLogs: (homeId: string) => void;
+    loadTasks: (homeId: string) => void;
+    initializeTasks: (homeId: string) => Promise<void>;
     cleanup: () => void;
 }
 
@@ -53,6 +57,8 @@ export const useTaskStore = create<TaskState>()(
             pointsAnimations: [],
             loading: false,
             unsubscribeLogs: null,
+            unsubscribeTasks: null,
+            tasksInitialized: false,
 
             completeTask: async (taskId, member, position) => {
                 const task = get().tasks.find((t) => t.id === taskId);
@@ -82,7 +88,7 @@ export const useTaskStore = create<TaskState>()(
                     get().clearPointsAnimation(animation.id);
                 }, 1000);
 
-                // Save log to Firestore (logs will update via subscription)
+                // Save log to Firestore
                 try {
                     await firestoreService.addTaskLog(homeId, {
                         taskId: task.id,
@@ -100,6 +106,12 @@ export const useTaskStore = create<TaskState>()(
             },
 
             addCustomTask: async (taskData) => {
+                const homeId = useHomeStore.getState().currentHome?.id;
+                if (!homeId) {
+                    console.error('No home selected');
+                    return;
+                }
+
                 set({ loading: true });
                 try {
                     const task: Task = {
@@ -108,10 +120,9 @@ export const useTaskStore = create<TaskState>()(
                         isCustom: true,
                     };
 
-                    set((state) => ({
-                        tasks: [...state.tasks, task],
-                        loading: false,
-                    }));
+                    // Save to Firestore (will update via subscription)
+                    await firestoreService.saveTask(homeId, task);
+                    set({ loading: false });
                 } catch (error) {
                     set({ loading: false });
                     throw error;
@@ -119,14 +130,16 @@ export const useTaskStore = create<TaskState>()(
             },
 
             updateTask: async (taskId, updates) => {
+                const homeId = useHomeStore.getState().currentHome?.id;
+                if (!homeId) {
+                    console.error('No home selected');
+                    return;
+                }
+
                 set({ loading: true });
                 try {
-                    set((state) => ({
-                        tasks: state.tasks.map((t) =>
-                            t.id === taskId ? { ...t, ...updates } : t
-                        ),
-                        loading: false,
-                    }));
+                    await firestoreService.updateTask(homeId, taskId, updates);
+                    set({ loading: false });
                 } catch (error) {
                     set({ loading: false });
                     throw error;
@@ -134,32 +147,64 @@ export const useTaskStore = create<TaskState>()(
             },
 
             deleteTask: async (taskId) => {
+                const homeId = useHomeStore.getState().currentHome?.id;
+                if (!homeId) {
+                    console.error('No home selected');
+                    return;
+                }
+
                 set({ loading: true });
                 try {
-                    set((state) => ({
-                        tasks: state.tasks.filter((t) => t.id !== taskId),
-                        loading: false,
-                    }));
+                    await firestoreService.deleteTask(homeId, taskId);
+                    set({ loading: false });
                 } catch (error) {
                     set({ loading: false });
                     throw error;
                 }
             },
 
-            toggleTaskActive: (taskId) => {
-                set((state) => ({
-                    tasks: state.tasks.map((t) =>
-                        t.id === taskId ? { ...t, isActive: !t.isActive } : t
-                    ),
-                }));
+            toggleTaskActive: async (taskId) => {
+                const task = get().tasks.find((t) => t.id === taskId);
+                if (!task) return;
+
+                const homeId = useHomeStore.getState().currentHome?.id;
+                if (!homeId) {
+                    // Fallback to local-only update
+                    set((state) => ({
+                        tasks: state.tasks.map((t) =>
+                            t.id === taskId ? { ...t, isActive: !t.isActive } : t
+                        ),
+                    }));
+                    return;
+                }
+
+                try {
+                    await firestoreService.updateTask(homeId, taskId, { isActive: !task.isActive });
+                } catch (error) {
+                    console.error('Error toggling task active:', error);
+                }
             },
 
-            toggleQuickTask: (taskId) => {
-                set((state) => ({
-                    tasks: state.tasks.map((t) =>
-                        t.id === taskId ? { ...t, isQuickTask: !t.isQuickTask } : t
-                    ),
-                }));
+            toggleQuickTask: async (taskId) => {
+                const task = get().tasks.find((t) => t.id === taskId);
+                if (!task) return;
+
+                const homeId = useHomeStore.getState().currentHome?.id;
+                if (!homeId) {
+                    // Fallback to local-only update
+                    set((state) => ({
+                        tasks: state.tasks.map((t) =>
+                            t.id === taskId ? { ...t, isQuickTask: !t.isQuickTask } : t
+                        ),
+                    }));
+                    return;
+                }
+
+                try {
+                    await firestoreService.updateTask(homeId, taskId, { isQuickTask: !task.isQuickTask });
+                } catch (error) {
+                    console.error('Error toggling quick task:', error);
+                }
             },
 
             clearPointsAnimation: (id) => {
@@ -169,7 +214,6 @@ export const useTaskStore = create<TaskState>()(
             },
 
             refreshLeaderboard: () => {
-                // Leaderboard is now calculated dynamically from logs
                 console.log('Leaderboard refreshed from logs');
             },
 
@@ -179,7 +223,6 @@ export const useTaskStore = create<TaskState>()(
                 const members = useHomeStore.getState().members;
                 const now = new Date();
 
-                // Filter logs by period
                 const filteredLogs = logs.filter((log) => {
                     const logDate = new Date(log.completedAt);
                     switch (period) {
@@ -201,7 +244,6 @@ export const useTaskStore = create<TaskState>()(
                     }
                 });
 
-                // Aggregate by user
                 const userStats: Record<string, LeaderboardEntry> = {};
                 filteredLogs.forEach((log) => {
                     const member = members.find((m) => m.odId === log.userId);
@@ -219,11 +261,9 @@ export const useTaskStore = create<TaskState>()(
                     userStats[log.userId].tasksCompleted += 1;
                 });
 
-                // Convert to array and sort
                 const leaderboard = Object.values(userStats);
                 leaderboard.sort((a, b) => b.points - a.points);
 
-                // Mark leader
                 if (leaderboard.length > 0) {
                     leaderboard[0].isLeader = true;
                 }
@@ -233,13 +273,10 @@ export const useTaskStore = create<TaskState>()(
 
             loadTaskLogs: (homeId) => {
                 const { unsubscribeLogs } = get();
-
-                // Cleanup existing subscription
                 if (unsubscribeLogs) {
                     unsubscribeLogs();
                 }
 
-                // Subscribe to logs
                 const unsubscribe = firestoreService.subscribeToTaskLogs(homeId, (logs) => {
                     set({ logs });
                 });
@@ -247,19 +284,50 @@ export const useTaskStore = create<TaskState>()(
                 set({ unsubscribeLogs: unsubscribe });
             },
 
+            loadTasks: (homeId) => {
+                const { unsubscribeTasks } = get();
+                if (unsubscribeTasks) {
+                    unsubscribeTasks();
+                }
+
+                const unsubscribe = firestoreService.subscribeToTasks(homeId, (tasks) => {
+                    if (tasks.length > 0) {
+                        set({ tasks, tasksInitialized: true });
+                    }
+                });
+
+                set({ unsubscribeTasks: unsubscribe });
+            },
+
+            // Initialize tasks from default if none exist in Firestore
+            initializeTasks: async (homeId) => {
+                try {
+                    const existingTasks = await firestoreService.getTasks(homeId);
+                    if (existingTasks.length === 0) {
+                        // No tasks in Firestore, save default tasks
+                        console.log('Initializing default tasks in Firestore...');
+                        await firestoreService.saveTasks(homeId, defaultTasks);
+                    }
+                } catch (error) {
+                    console.error('Error initializing tasks:', error);
+                }
+            },
+
             cleanup: () => {
-                const { unsubscribeLogs } = get();
+                const { unsubscribeLogs, unsubscribeTasks } = get();
                 if (unsubscribeLogs) {
                     unsubscribeLogs();
                 }
-                set({ unsubscribeLogs: null });
+                if (unsubscribeTasks) {
+                    unsubscribeTasks();
+                }
+                set({ unsubscribeLogs: null, unsubscribeTasks: null });
             },
         }),
         {
             name: 'homegame-tasks',
             partialize: (state) => ({
-                tasks: state.tasks,
-                // Don't persist logs, they come from Firestore
+                // Don't persist tasks or logs, they come from Firestore
             }),
         }
     )
