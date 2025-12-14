@@ -19,12 +19,11 @@ export default function MemberSelector() {
                             key={member.odId}
                             onClick={() => selectMember(member.odId)}
                             className={`flex-shrink-0 flex flex-col items-center p-3 rounded-xl transition-all duration-200 min-w-[80px] ${isSelected
-                                    ? 'ring-4 scale-105 shadow-lg'
-                                    : 'hover:bg-gray-100 dark:hover:bg-dark-border active:scale-95'
+                                ? 'ring-4 scale-105 shadow-lg'
+                                : 'hover:bg-gray-100 dark:hover:bg-dark-border active:scale-95'
                                 }`}
                             style={{
                                 backgroundColor: isSelected ? member.color + '20' : undefined,
-                                ringColor: isSelected ? member.color : undefined,
                                 ['--tw-ring-color' as string]: member.color,
                             }}
                         >

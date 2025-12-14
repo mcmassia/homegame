@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Crown, TrendingUp } from 'lucide-react';
 import { useTaskStore } from '../stores/taskStore';
 import { useHomeStore } from '../stores/homeStore';
@@ -8,11 +8,13 @@ type Period = 'day' | 'week' | 'month' | 'year';
 
 interface LeaderboardProps {
     defaultPeriod?: Period;
+    period?: Period; // For external control
     compact?: boolean;
 }
 
-export default function Leaderboard({ defaultPeriod = 'day', compact = false }: LeaderboardProps) {
-    const [period, setPeriod] = useState<Period>(defaultPeriod);
+export default function Leaderboard({ defaultPeriod = 'day', period: externalPeriod, compact = false }: LeaderboardProps) {
+    const [internalPeriod, setInternalPeriod] = useState<Period>(externalPeriod || defaultPeriod);
+    const period = externalPeriod || internalPeriod;
     const logs = useTaskStore((state) => state.logs);
     const members = useHomeStore((state) => state.members);
 
@@ -93,7 +95,7 @@ export default function Leaderboard({ defaultPeriod = 'day', compact = false }: 
                     {periodOptions.map((opt) => (
                         <button
                             key={opt.value}
-                            onClick={() => setPeriod(opt.value)}
+                            onClick={() => setInternalPeriod(opt.value)}
                             className={`text-xs px-2 py-1 rounded-full transition-colors ${period === opt.value
                                 ? 'bg-primary-500 text-white'
                                 : 'bg-gray-100 dark:bg-dark-border text-[var(--text-secondary)] hover:bg-gray-200 dark:hover:bg-dark-card'
