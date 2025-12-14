@@ -3,7 +3,7 @@ import { useCategoryStore } from '../stores/categoryStore';
 import { Category } from '../types';
 import { userColors } from '../data/mockData';
 import { X, Trash2 } from 'lucide-react';
-import * as LucideIcons from 'lucide-react';
+import DynamicIcon from './DynamicIcon';
 
 interface CategoryEditorModalProps {
     category?: Category | null;
@@ -104,24 +104,19 @@ export default function CategoryEditorModal({ category, onClose }: CategoryEdito
                     <div>
                         <label className="block text-sm font-semibold mb-2">Icono</label>
                         <div className="grid grid-cols-6 gap-2 max-h-40 overflow-y-auto p-1">
-                            {availableIcons.map((iconName) => {
-                                const IconComp = (LucideIcons as Record<string, React.FC<{ size?: number; className?: string }>>)[iconName];
-                                if (!IconComp) return null;
-
-                                return (
-                                    <button
-                                        key={iconName}
-                                        type="button"
-                                        onClick={() => setIcon(iconName)}
-                                        className={`p-3 rounded-xl transition-all ${icon === iconName
-                                                ? 'ring-2 ring-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                                                : 'bg-gray-100 dark:bg-dark-border hover:bg-gray-200 dark:hover:bg-dark-card'
-                                            }`}
-                                    >
-                                        <IconComp size={20} style={{ color: icon === iconName ? color : undefined }} />
-                                    </button>
-                                );
-                            })}
+                            {availableIcons.map((iconName) => (
+                                <button
+                                    key={iconName}
+                                    type="button"
+                                    onClick={() => setIcon(iconName)}
+                                    className={`p-3 rounded-xl transition-all ${icon === iconName
+                                        ? 'ring-2 ring-primary-500 bg-primary-50 dark:bg-primary-900/20'
+                                        : 'bg-gray-100 dark:bg-dark-border hover:bg-gray-200 dark:hover:bg-dark-card'
+                                        }`}
+                                >
+                                    <DynamicIcon name={iconName} size={20} color={icon === iconName ? color : undefined} />
+                                </button>
+                            ))}
                         </div>
                     </div>
 
@@ -150,10 +145,7 @@ export default function CategoryEditorModal({ category, onClose }: CategoryEdito
                                 className="w-12 h-12 rounded-xl flex items-center justify-center"
                                 style={{ backgroundColor: color + '20' }}
                             >
-                                {(() => {
-                                    const PreviewIcon = (LucideIcons as Record<string, React.FC<{ size?: number; className?: string }>>)[icon];
-                                    return PreviewIcon ? <PreviewIcon size={24} style={{ color }} /> : null;
-                                })()}
+                                <DynamicIcon name={icon} size={24} color={color} />
                             </div>
                             <div>
                                 <p className="font-bold">{name || 'Nombre de categoría'}</p>

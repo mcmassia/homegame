@@ -4,10 +4,10 @@ import { useCategoryStore } from '../stores/categoryStore';
 import { useHomeStore } from '../stores/homeStore';
 import { useAuthStore } from '../stores/authStore';
 import { Task, Category } from '../types';
-import * as LucideIcons from 'lucide-react';
 import { ChevronDown, ChevronUp, Plus, Pencil, Trash2, FolderPlus, Zap } from 'lucide-react';
 import AddTaskModal from '../components/AddTaskModal';
 import CategoryEditorModal from '../components/CategoryEditorModal';
+import DynamicIcon from '../components/DynamicIcon';
 
 export default function TasksPage() {
     const tasks = useTaskStore((state) => state.tasks);
@@ -88,7 +88,6 @@ export default function TasksPage() {
                 {categories.map((category) => {
                     const categoryTasks = tasksByCategory[category.id] || [];
                     const isExpanded = expandedCategories.includes(category.id);
-                    const IconComponent = (LucideIcons as Record<string, React.FC<{ size?: number; className?: string }>>)[category.icon] || LucideIcons.Folder;
 
                     return (
                         <div key={category.id} className="bg-[var(--bg-card)] rounded-2xl shadow-card overflow-hidden">
@@ -102,7 +101,7 @@ export default function TasksPage() {
                                         className="w-10 h-10 rounded-xl flex items-center justify-center"
                                         style={{ backgroundColor: category.color + '20' }}
                                     >
-                                        <IconComponent size={20} style={{ color: category.color }} />
+                                        <DynamicIcon name={category.icon} size={20} color={category.color} />
                                     </div>
                                     <div className="text-left">
                                         <h3 className="font-bold">{category.name}</h3>
@@ -132,75 +131,71 @@ export default function TasksPage() {
                             {/* Tasks list */}
                             {isExpanded && categoryTasks.length > 0 && (
                                 <div className="border-t border-[var(--border-color)]">
-                                    {categoryTasks.map((task) => {
-                                        const TaskIcon = (LucideIcons as Record<string, React.FC<{ size?: number; className?: string }>>)[task.icon] || LucideIcons.CircleDot;
-
-                                        return (
+                                    {categoryTasks.map((task) => (
+                                        <div
+                                            key={task.id}
+                                            className={`flex items-center gap-3 p-4 border-b border-[var(--border-color)] last:border-b-0 ${!task.isActive ? 'opacity-50' : ''
+                                                }`}
+                                        >
                                             <div
-                                                key={task.id}
-                                                className={`flex items-center gap-3 p-4 border-b border-[var(--border-color)] last:border-b-0 ${!task.isActive ? 'opacity-50' : ''
-                                                    }`}
+                                                className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
+                                                style={{ backgroundColor: task.color + '20' }}
                                             >
-                                                <div
-                                                    className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
-                                                    style={{ backgroundColor: task.color + '20' }}
-                                                >
-                                                    <TaskIcon size={20} style={{ color: task.color }} />
-                                                </div>
-
-                                                <div className="flex-1 min-w-0">
-                                                    <p className="font-semibold truncate">{task.name}</p>
-                                                    <p className="text-sm font-bold" style={{ color: task.color }}>
-                                                        +{task.points} pts
-                                                    </p>
-                                                </div>
-
-                                                {isAdmin && (
-                                                    <div className="flex items-center gap-1">
-                                                        {/* Toggle Quick Task */}
-                                                        <button
-                                                            onClick={() => toggleQuickTask(task.id)}
-                                                            className={`p-2 rounded-lg transition-colors ${task.isQuickTask
-                                                                ? 'bg-yellow-100 text-yellow-600 dark:bg-yellow-900/30'
-                                                                : 'bg-gray-100 text-gray-400 dark:bg-dark-border'
-                                                                }`}
-                                                            title={task.isQuickTask ? 'Quitar de Registro Rápido' : 'Añadir a Registro Rápido'}
-                                                        >
-                                                            <Zap size={16} />
-                                                        </button>
-
-                                                        {/* Toggle active */}
-                                                        <button
-                                                            onClick={() => toggleTaskActive(task.id)}
-                                                            className={`p-2 rounded-lg transition-colors ${task.isActive
-                                                                ? 'bg-green-100 text-green-600 dark:bg-green-900/30'
-                                                                : 'bg-gray-100 text-gray-400 dark:bg-dark-border'
-                                                                }`}
-                                                            title={task.isActive ? 'Desactivar tarea' : 'Activar tarea'}
-                                                        >
-                                                            {task.isActive ? '✓' : '○'}
-                                                        </button>
-
-                                                        {/* Edit - now available for ALL tasks */}
-                                                        <button
-                                                            onClick={() => setEditingTask(task)}
-                                                            className="p-2 rounded-lg bg-gray-100 dark:bg-dark-border text-[var(--text-secondary)] hover:text-primary-500 transition-colors"
-                                                        >
-                                                            <Pencil size={16} />
-                                                        </button>
-
-                                                        {/* Delete - now available for ALL tasks */}
-                                                        <button
-                                                            onClick={(e) => handleDeleteTask(task.id, e)}
-                                                            className="p-2 rounded-lg bg-gray-100 dark:bg-dark-border text-[var(--text-secondary)] hover:text-red-500 transition-colors"
-                                                        >
-                                                            <Trash2 size={16} />
-                                                        </button>
-                                                    </div>
-                                                )}
+                                                <DynamicIcon name={task.icon} size={20} color={task.color} />
                                             </div>
-                                        );
-                                    })}
+
+                                            <div className="flex-1 min-w-0">
+                                                <p className="font-semibold truncate">{task.name}</p>
+                                                <p className="text-sm font-bold" style={{ color: task.color }}>
+                                                    +{task.points} pts
+                                                </p>
+                                            </div>
+
+                                            {isAdmin && (
+                                                <div className="flex items-center gap-1">
+                                                    {/* Toggle Quick Task */}
+                                                    <button
+                                                        onClick={() => toggleQuickTask(task.id)}
+                                                        className={`p-2 rounded-lg transition-colors ${task.isQuickTask
+                                                            ? 'bg-yellow-100 text-yellow-600 dark:bg-yellow-900/30'
+                                                            : 'bg-gray-100 text-gray-400 dark:bg-dark-border'
+                                                            }`}
+                                                        title={task.isQuickTask ? 'Quitar de Registro Rápido' : 'Añadir a Registro Rápido'}
+                                                    >
+                                                        <Zap size={16} />
+                                                    </button>
+
+                                                    {/* Toggle active */}
+                                                    <button
+                                                        onClick={() => toggleTaskActive(task.id)}
+                                                        className={`p-2 rounded-lg transition-colors ${task.isActive
+                                                            ? 'bg-green-100 text-green-600 dark:bg-green-900/30'
+                                                            : 'bg-gray-100 text-gray-400 dark:bg-dark-border'
+                                                            }`}
+                                                        title={task.isActive ? 'Desactivar tarea' : 'Activar tarea'}
+                                                    >
+                                                        {task.isActive ? '✓' : '○'}
+                                                    </button>
+
+                                                    {/* Edit - now available for ALL tasks */}
+                                                    <button
+                                                        onClick={() => setEditingTask(task)}
+                                                        className="p-2 rounded-lg bg-gray-100 dark:bg-dark-border text-[var(--text-secondary)] hover:text-primary-500 transition-colors"
+                                                    >
+                                                        <Pencil size={16} />
+                                                    </button>
+
+                                                    {/* Delete - now available for ALL tasks */}
+                                                    <button
+                                                        onClick={(e) => handleDeleteTask(task.id, e)}
+                                                        className="p-2 rounded-lg bg-gray-100 dark:bg-dark-border text-[var(--text-secondary)] hover:text-red-500 transition-colors"
+                                                    >
+                                                        <Trash2 size={16} />
+                                                    </button>
+                                                </div>
+                                            )}
+                                        </div>
+                                    ))}
                                 </div>
                             )}
                         </div>
